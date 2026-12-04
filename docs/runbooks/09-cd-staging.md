@@ -50,7 +50,7 @@ In plain words:
    7. if the deploy or the health check fails: the VM deploys the **base** again and checks it, `auto/staging` goes back to the base, and the failed commit is tagged `auto-failed/<service>/sha-<7>` so the next runs don't try it again. The run ends **red** and GitHub emails you.
 5. **report**: a build that failed is tagged `auto-failed/...` the same way.
 
-**Where the truth is.** While this is on, `git show origin/auto/staging:env/staging.versions` says what staging runs, and `main` may be behind it. A manual deploy (`deploy.yml`) deploys `main`'s tags: with `AUTO_DEPLOY` on, the next run moves the changed services forward again, so **turn `AUTO_DEPLOY` off first** when a manual deploy must stay. Before a freeze, make `main` say what staging runs (section 3.2).
+**Where the truth is.** While this is on, `git show origin/auto/staging:env/staging.versions` says what staging runs, and `main` may be behind it. A manual deploy (`deploy.yml`) deploys `main`'s tags, **all of them**: a line of `main` older than `auto/staging`'s rolls that service back. With `AUTO_DEPLOY` on, the next run moves the changed services forward again, but only if it runs, so **check before every manual deploy (section 3.5)**, and **turn `AUTO_DEPLOY` off first** when a manual deploy must stay. Before a freeze, make `main` say what staging runs (section 3.2).
 
 **Two changes at once.** One run at a time (concurrency `auto-deploy-staging`); GitHub keeps one more waiting and a newer one replaces it (it shows as **cancelled**, which loses nothing: each run compares `main` with what runs now). Several merges to one repository within 15 minutes deploy only the newest. A merge during a run is picked up by the next one. Changes in two repositories deploy one after the other, ai first, then backend, then web; a failure stops the ones after it until the next run.
 
@@ -154,6 +154,36 @@ gh variable set AUTO_DEPLOY -R iltiam/iltiam-deployment --body true
 
 Read the plan run's summary first: it lists what the next scheduled run will build and deploy.
 
+### 3.5 Before a manual deploy: compare `main` with `auto/staging`
+
+A manual deploy (`deploy.yml`, AGENTS.md "Deploying staging") deploys every line of `main`'s `env/staging.versions`, not only the one a bump PR changed. While the automatic deploy is on, `main` is usually **behind** what staging runs, so its other lines are older tags.
+
+**What went wrong on 2026-12-04:** the bump PR #91 changed only the backend line. The manual deploy moved the backend forward (`sha-14223c2` → `sha-c72b7ef`) and rolled **web** back from `sha-3d24dbc` to `sha-aa7deb6` (2026-11-14) and **ai** from `sha-980cf88` to `sha-a11a24d` (2026-11-19). The next scheduled run should have moved them forward again, but it failed to connect over SSH, and the schedule is best effort. Staging ran the old web and AI until `auto-deploy-staging` was run by hand (plan, then deploy).
+
+**1. Base the bump on what staging runs**, not on `main`'s file. On the bump branch, before `scripts/set-version.sh`:
+
+```powershell
+git -C iltiam-deployment fetch origin
+git -C iltiam-deployment diff origin/main origin/auto/staging -- env/staging.versions   # what main is missing
+git switch -c chore/staging-<service>-sha-<7> origin/main
+git checkout origin/auto/staging -- env/staging.versions    # only this file: the rest stays main's
+scripts/set-version.sh staging <ai|backend|web> <40-character commit>
+git diff origin/main -- env/staging.versions
+```
+
+**What you should see:** in the last diff, every changed line moves a service **forward** (to the tags `auto/staging` names, and your service to its new tag), never back. Say in the PR which lines came from `auto/staging` ("records what staging already runs; no change for those services"). `scripts/deploy-staging.sh --bump` starts from `origin/main`'s file, so while `AUTO_DEPLOY` is on, do the bump by hand as above.
+
+**2. Right before `gh workflow run deploy`**, after the PR is merged, check again: `auto/staging` may have moved a service forward while the PR waited for review.
+
+```powershell
+git -C iltiam-deployment fetch origin
+git -C iltiam-deployment diff origin/main origin/auto/staging -- env/staging.versions
+```
+
+**What you should see:** no output, or only lines where `main` is newer (your bump, which `auto/staging` doesn't have yet). A line where `auto/staging` names a newer tag than `main`: **stop**, the deploy would roll that service back. Open a PR that brings that line to `main` (step 1), then deploy.
+
+**3. After the deploy:** `gh workflow run auto-deploy-staging.yml -R iltiam/iltiam-deployment --ref main -f mode=plan -f only=all`. Every service should say `up to date`. If one says `would deploy` with an older tag running, a service was rolled back: run the same with `-f mode=deploy`, which moves it forward again from the image already on GHCR, without a build.
+
 ## 4. The health check
 
 [`scripts/health-check.sh`](https://github.com/iltiam/iltiam-deployment/blob/main/scripts/health-check.sh) runs on the VM after `scripts/deploy.sh`, which has already waited for every container's own health check (Runbook 5, section 6).
@@ -212,7 +242,7 @@ Select-String -Path "$env:TEMP\auto-run.log" -Pattern 'github_pat_','ghs_','ghp_
 **The summary says `FAILED, and the rollback failed too`.** Staging may run a broken service. Turn the automatic deploy off (section 3.1), then:
 
 1. `git -C iltiam-deployment fetch` and `git -C iltiam-deployment show origin/auto/staging:env/staging.versions`: the tags staging should run (the base).
-2. Run a manual deploy (Runbook 5, section 6). It deploys `main`'s tags: if they are older than the base, open a PR from `auto/staging` first (section 3.2, step 2).
+2. Run a manual deploy (Runbook 5, section 6). It deploys `main`'s tags: if they are older than the base, open a PR from `auto/staging` first (section 3.2, step 2; the checks are in section 3.5).
 3. On the VM: `iltiam staging ps` and the service's logs.
 4. If the backend's database is the problem, section 7.
 
