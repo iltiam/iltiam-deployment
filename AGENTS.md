@@ -61,11 +61,15 @@ section 0.
 1. **Publish the image** of a commit on the app repository's `main` whose `scripts/ci-local.sh --full` passed,
    dry-run first: `scripts/publish-image.sh <ai|backend|web> ../iltiam-<repo> [--dry-run]` (needs
    `gh auth refresh -s write:packages`).
-2. **Bump PR**: on a branch, `scripts/set-version.sh staging <ai|backend|web> <40-character commit>`, commit,
-   `scripts/ci-local.sh --full`, open the PR with the table (or `scripts/deploy-staging.sh --bump`, which does the
-   same and never touches a server).
+2. **Bump PR**: on a branch, take `env/staging.versions` from `origin/auto/staging` (what staging runs), then
+   `scripts/set-version.sh staging <ai|backend|web> <40-character commit>`, commit, `scripts/ci-local.sh --full`, open
+   the PR with the table. A manual deploy deploys every line of the file, so a line older than `auto/staging`'s rolls
+   that service back: Runbook 9, section 3.5. (`scripts/deploy-staging.sh --bump` starts from `main`'s file: use it
+   only while `AUTO_DEPLOY` is off.)
 3. **Approve and merge**: a teammate approves the PR (`main` needs one approval), then it is merged.
-4. **Run the deploy**: `gh workflow run deploy -R iltiam/iltiam-deployment --ref main -f environment=staging`.
+4. **Run the deploy**: first `git diff origin/main origin/auto/staging -- env/staging.versions` must show no line
+   where `auto/staging` is newer (Runbook 9, section 3.5), then
+   `gh workflow run deploy -R iltiam/iltiam-deployment --ref main -f environment=staging`.
 5. **Approve the held run** on the Actions page: GitHub holds every run ("This workflow file may be malicious ...")
    until someone with write access reviews `deploy.yml` and approves it. Approve one run only, watch it with
    `gh run watch <run id> -R iltiam/iltiam-deployment --exit-status`, then check

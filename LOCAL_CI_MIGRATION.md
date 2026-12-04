@@ -45,16 +45,20 @@ iltiam-deployment/scripts/publish-image.sh <ai|backend|web> ../iltiam-<repo>
 #    prints: ok: ghcr.io/iltiam/<image>:sha-<7> (linux/amd64, linux/arm64)
 
 # 2. The bump PR, in iltiam-deployment
+git fetch origin
 git switch -c chore/staging-<service>-sha-<7> origin/main
+git checkout origin/auto/staging -- env/staging.versions   # what staging runs: no other service goes back (Runbook 9, 3.5)
 scripts/set-version.sh staging <ai|backend|web> <40-character commit>
 git commit -am "chore(staging): deploy <service> sha-<7>"
 scripts/ci-local.sh --full                      # paste the table into the PR
 git push -u origin HEAD && gh pr create --fill
-#    (scripts/deploy-staging.sh --bump <service> <commit> [--dry-run] does the same and opens the PR; no server)
+#    (scripts/deploy-staging.sh --bump <service> <commit> [--dry-run] opens the PR from main's file; no server.
+#     Only while AUTO_DEPLOY is off: it doesn't take auto/staging's lines)
 
 # 3. A teammate approves the PR (main needs 1 approval); merge it.
 
-# 4. Start the deploy
+# 4. Start the deploy, once nothing in auto/staging is newer than main (no such line below; Runbook 9, 3.5)
+git fetch origin && git diff origin/main origin/auto/staging -- env/staging.versions
 gh workflow run deploy -R iltiam/iltiam-deployment --ref main -f environment=staging
 
 # 5. Approve the held run: GitHub stops each run with "This workflow file may be malicious. It will not run until
