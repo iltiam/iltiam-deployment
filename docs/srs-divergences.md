@@ -64,7 +64,8 @@ the owners fill that in when they review (iltiam-deployment#20).
 - **We do:** the backend ends a session after 15 minutes without a request (NFR-SEC-02), and a token refresh doesn't
   count as activity. So on the real backend, the app's inactivity timer and a cold start after 15 idle minutes go to
   the sign-in screen (password and code), not to a fingerprint or Face ID lock screen. The biometric unlock works
-  only with the mock backend used in development.
+  only with the mock backend used in development. Since iltiam-mobile#105 (2026-12-03), the Profile switch ("فتح
+  بالبصمة") is hidden on the real backend and can't be turned on there, so the app no longer offers what it can't do.
 - **Why:**
   - a biometric unlock can't bring back a session the server has ended;
   - accepting a fingerprint alone at that point would make it a standalone factor, which FR-P-1.1 forbids;
