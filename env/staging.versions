@@ -19,8 +19,8 @@ COMPOSE_PROFILES=backend,web
 AI_API_IMAGE=ghcr.io/iltiam/iltiam-ai-api:sha-a11a24d
 AI_WORKER_IMAGE=ghcr.io/iltiam/iltiam-ai-worker:sha-a11a24d
 
-# sha-14223c2: iltiam-backend main, commit 14223c21c25d024cbeb3ba7359094ddfd8e7d86d; deployed automatically on 2026-11-12 (Runbook 9).
-BACKEND_IMAGE=ghcr.io/iltiam/iltiam-backend:sha-14223c2
+# sha-c72b7ef: iltiam-backend main, commit c72b7efbf62f161b4d4e49d5a76f47256a3d2f2b; set on 2026-12-03 for the deploy workflow (run by hand).
+BACKEND_IMAGE=ghcr.io/iltiam/iltiam-backend:sha-c72b7ef
 
 # sha-aa7deb6: iltiam-web main, commit aa7deb66bb0e70c96e5f060fe6088b34e6864fda; set on 2026-11-14 for the deploy workflow (run by hand).
 WEB_IMAGE=ghcr.io/iltiam/iltiam-web:sha-aa7deb6
