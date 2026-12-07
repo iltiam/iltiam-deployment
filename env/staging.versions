@@ -22,5 +22,5 @@ AI_WORKER_IMAGE=ghcr.io/iltiam/iltiam-ai-worker:sha-980cf88
 # sha-6e9d9ff: iltiam-backend main, commit 6e9d9ff07bf30bb54a598018bc5d7a9e355610e4; deployed automatically on 2026-12-04 (auto-deploy-staging, Runbook 9).
 BACKEND_IMAGE=ghcr.io/iltiam/iltiam-backend:sha-6e9d9ff
 
-# sha-3d24dbc: iltiam-web, what staging ran on 2026-12-04 (the automatic deploy's base, Runbook 9).
-WEB_IMAGE=ghcr.io/iltiam/iltiam-web:sha-3d24dbc
+# sha-e15d664: iltiam-web, what staging ran on 2026-12-07 (the automatic deploy's base, Runbook 9).
+WEB_IMAGE=ghcr.io/iltiam/iltiam-web:sha-e15d664
